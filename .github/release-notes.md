@@ -1,9 +1,12 @@
 ## Deutsch
 
-### Sicherheitsupdate
+Dieses Update sichert den Mailversand mit STARTTLS ab.
 
-- Zertifikats- und Hostnamenprüfung für den Mailversand mit STARTTLS ergänzt.
-- Bei einem ungültigen oder nicht vertrauenswürdigen Zertifikat wird der Versand abgebrochen.
+### Änderungen
+
+- SecurityWatch prüft das Zertifikat und den Hostnamen des Mailservers. Bei einem ungültigen oder nicht vertrauenswürdigen Zertifikat wird der Versand abgebrochen.
+
+### Hinweis
 
 Beim Update die eigene `.env` beibehalten.
 
@@ -11,9 +14,12 @@ Beim Update die eigene `.env` beibehalten.
 
 ## English
 
-### Security update
+This update secures email delivery over STARTTLS.
 
-- Added certificate and hostname verification for email delivery using STARTTLS.
-- Sending stops if the certificate is invalid or untrusted.
+### Changes
+
+- SecurityWatch verifies the mail server certificate and hostname. Sending stops if the certificate is invalid or untrusted.
+
+### Note
 
 Keep your existing `.env` when updating.
