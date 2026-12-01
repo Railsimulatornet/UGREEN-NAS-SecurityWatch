@@ -2,10 +2,10 @@
   "version": "3.0.1",
   "tag": "v3.0.1",
   "previous_tag": "v3.0",
-  "title": "SecurityWatch v3.0.1 – Mailversand abgesichert",
+  "title": "SecurityWatch v3.0.1",
   "checksums_asset": false,
   "version_markers": {
-    "securitywatch/securitywatch_scan.sh": "SCRIPT_VERSION=\"3.0.1\""
+    "securitywatch/securitywatch_scan.sh": "SCRIPT_VERSION=\"{version}\""
   },
   "assets": [
     {

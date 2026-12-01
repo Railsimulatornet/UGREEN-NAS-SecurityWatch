@@ -27,7 +27,7 @@ def validate_config():
     if len({asset['name'] for asset in CONFIG['assets']}) != len(CONFIG['assets']):
         raise ValueError('Duplicate asset names')
     for path, marker in CONFIG.get('version_markers', {}).items():
-        if marker not in (ROOT / path).read_text(encoding='utf-8-sig'):
+        if marker.replace('{version}', VERSION) not in (ROOT / path).read_text(encoding='utf-8-sig').splitlines():
             raise ValueError('Source version mismatch: ' + path)
     for path in CONFIG.get('unchanged_paths', []):
         previous = subprocess.check_output(['git', 'show', CONFIG['previous_tag'] + ':' + path], cwd=ROOT)
