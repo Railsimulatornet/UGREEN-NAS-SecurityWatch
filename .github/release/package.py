@@ -72,6 +72,8 @@ def build_package(asset, previous, output):
             contents[name] = updated[name] = (ROOT / asset.get('readme', 'README.md')).read_bytes()
         elif basename.lower() in ('license', 'license.txt'):
             contents[name] = updated[name] = (ROOT / 'LICENSE').read_bytes()
+        elif name == '.gitignore':
+            contents[name] = updated[name] = (ROOT / '.gitignore').read_bytes()
         elif name not in updated and PurePosixPath(name).suffix.lower() not in (
                 '.md', '.txt', '.pdf', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.ico'):
             raise ValueError('Unexpected unreviewed package file: ' + name)
