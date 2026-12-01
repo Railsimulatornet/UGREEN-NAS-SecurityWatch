@@ -18,6 +18,8 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      publish: ${{ steps.release.outputs.publish }}
     steps:
       - name: Verify requested source commit
         if: github.event_name == 'workflow_dispatch'
@@ -35,6 +37,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Check shell syntax and ShellCheck errors
         shell: bash
@@ -91,3 +94,78 @@ jobs:
           print(f"Parsed {checked} Python files/blocks without executing them.")
           PYCODE
 
+      - name: Identify release version change
+        id: release
+        env:
+          BEFORE: ${{ github.event.before }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          set -Eeuo pipefail
+          echo "package=false" >> "$GITHUB_OUTPUT"
+          echo "publish=false" >> "$GITHUB_OUTPUT"
+          tag=$(jq -r .tag .github/release.json)
+          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$HEAD_REF" == "release/$tag" ]]; then
+            echo "package=true" >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main && "$GITHUB_REPOSITORY" == Railsimulatornet/UGREEN-NAS-SecurityWatch ]]; then
+            [[ "$BEFORE" =~ ^[0-9a-f]{40}$ ]]
+            if [[ "$(git diff --name-only "$BEFORE" "$GITHUB_SHA" -- VERSION)" == VERSION ]]; then
+              echo "package=true" >> "$GITHUB_OUTPUT"
+              echo "publish=true" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+      - name: Build and verify actual release packages
+        if: steps.release.outputs.package == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          if ! command -v pdfinfo; then
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
+          fi
+          python3 .github/release/package.py "$RUNNER_TEMP/release-package"
+          (cd "$RUNNER_TEMP/release-package" && sha256sum --check SHA256SUMS)
+      - name: Store checked release package
+        if: steps.release.outputs.package == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: checked-release-package
+          path: ${{ runner.temp }}/release-package/
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: validate
+    if: needs.validate.outputs.publish == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Railsimulatornet/UGREEN-NAS-SecurityWatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: checked-release-package
+          path: ${{ runner.temp }}/release-package
+      - name: Publish only verified assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          cd "$RUNNER_TEMP/release-package"
+          sha256sum --check SHA256SUMS
+          tag=$(jq -r .tag release.json)
+          title=$(jq -r .title release.json)
+          [[ "$tag" =~ ^[vV][0-9]+\.[0-9]+\.[0-9]+$ ]]
+          mapfile -t assets < <(jq -r '.assets[].name' release.json)
+          [[ ${#assets[@]} -gt 0 ]]
+          if [[ "$(jq -r .checksums_asset release.json)" == true ]]; then assets+=(SHA256SUMS); fi
+          refs=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag")
+          [[ "$(jq --arg tag "refs/tags/$tag" '[.[] | select(.ref == $tag)] | length' <<< "$refs")" == 0 ]]
+          existing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -s --arg tag "$tag" '[.[][] | select(.tag_name == $tag)] | length')
+          [[ "$existing" == 0 ]]
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "$title" --notes-file release-notes.md "${assets[@]}"
+          mkdir verified-download
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir verified-download
+          (cd verified-download && sha256sum --check ../SHA256SUMS)
+          for asset in "${assets[@]}"; do cmp "$asset" "verified-download/$asset"; done
+          [[ "$(find verified-download -maxdepth 1 -type f | wc -l)" == "${#assets[@]}" ]]
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,assets

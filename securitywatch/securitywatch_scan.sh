@@ -31,7 +31,7 @@
 
 set -euo pipefail
 
-SCRIPT_VERSION="3.0"
+SCRIPT_VERSION="3.0.1"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENV_FILE="${SCRIPT_DIR}/.env"
 
