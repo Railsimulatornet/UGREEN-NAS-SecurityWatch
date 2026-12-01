@@ -40,15 +40,18 @@ def build_package(asset, previous, output):
         raise ValueError('Previous release checksum mismatch')
     with zipfile.ZipFile(previous) as archive:
         entries = archive.infolist()
-        names = [entry.filename for entry in entries]
-        if len(names) != len(set(names)) or len(entries) > 500 or sum(e.file_size for e in entries) > 100_000_000:
+        # Older Windows ZIP tools wrote backslashes as path separators.
+        # Normalize first, then reject traversal, absolute paths and collisions.
+        names = [entry.filename.replace('\\', '/') for entry in entries]
+        if len({name.casefold() for name in names}) != len(names) or len(entries) > 500 or sum(e.file_size for e in entries) > 100_000_000:
             raise ValueError('Unexpected previous archive inventory')
-        for entry in entries:
-            name = PurePosixPath(entry.filename)
-            if (not name.parts or name.is_absolute() or '..' in name.parts or '\\' in entry.filename
+        for entry, normalized in zip(entries, names):
+            name = PurePosixPath(normalized)
+            if (not name.parts or name.is_absolute() or '..' in name.parts
                     or ':' in name.parts[0] or stat.S_ISLNK(entry.external_attr >> 16)):
                 raise ValueError('Unsupported archive path: ' + entry.filename)
-        contents = {entry.filename: archive.read(entry) for entry in entries if not entry.is_dir()}
+        contents = {normalized: archive.read(entry) for entry, normalized in zip(entries, names)
+                    if not entry.is_dir() and not normalized.endswith('/')}
         print('Previous package files:', *sorted(contents), sep='\n  ')
     updated = {}
     for source, aliases in asset['sources'].items():
