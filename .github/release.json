@@ -1,0 +1,35 @@
+{
+  "version": "3.0.1",
+  "tag": "v3.0.1",
+  "previous_tag": "v3.0",
+  "title": "SecurityWatch v3.0.1 – Mailversand abgesichert",
+  "checksums_asset": false,
+  "version_markers": {
+    "securitywatch/securitywatch_scan.sh": "SCRIPT_VERSION=\"3.0.1\""
+  },
+  "assets": [
+    {
+      "previous": "UGREEN-SecurityWatch-v3.0.zip",
+      "name": "UGREEN-SecurityWatch-v3.0.1.zip",
+      "sha256": "3117e6eb3c3a4aed577770309d98b4d73f3aaa29b7f8d092f09c62e37c05caf7",
+      "sources": {
+        "securitywatch/securitywatch_mail.py": [
+          "securitywatch_mail.py"
+        ],
+        "securitywatch/securitywatch_report.py": [
+          "securitywatch_report.py"
+        ],
+        "securitywatch/securitywatch_scan.sh": [
+          "securitywatch_scan.sh"
+        ],
+        "securitywatch/.env.example": [
+          ".env",
+          ".env.example"
+        ],
+        "UGREEN_SecurityWatch_Handbuch_DE-EN.pdf": [
+          "UGREEN_SecurityWatch_Handbuch_DE-EN.pdf"
+        ]
+      }
+    }
+  ]
+}

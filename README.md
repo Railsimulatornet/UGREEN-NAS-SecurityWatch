@@ -1,5 +1,7 @@
 # UGREEN SecurityWatch
 
+**v3.0.1:** TLS-Zertifikats- und Hostnamenprüfung beim Mailversand ergänzt. / TLS certificate and hostname verification added for email delivery. Das bestehende Handbuch bleibt gültig; `.env` beim Update behalten. / The existing manual remains applicable; keep `.env` when updating.
+
 [![Quality](https://github.com/Railsimulatornet/UGREEN-NAS-SecurityWatch/actions/workflows/quality.yml/badge.svg?branch=main)](https://github.com/Railsimulatornet/UGREEN-NAS-SecurityWatch/actions/workflows/quality.yml)
 [![CodeQL](https://github.com/Railsimulatornet/UGREEN-NAS-SecurityWatch/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/Railsimulatornet/UGREEN-NAS-SecurityWatch/actions/workflows/codeql.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
