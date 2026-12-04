@@ -97,6 +97,7 @@ TRANSLATIONS = {
         "local_image_rebuild_fixed": "Neu gebaut und behoben",
         "local_image_rebuild_still_vulnerable": "Neu gebaut, Fund weiterhin vorhanden",
         "local_image_rebuild_skipped_cooldown": "Übersprungen (Cooldown)",
+        "incomplete_scans": "Unvollständige Scans",
         "local_image_rebuild_build_failed": "Build fehlgeschlagen",
         "local_image_rebuild_up_failed": "Neustart fehlgeschlagen",
         "local_image_rebuild_skipped": "Übersprungen",
@@ -196,6 +197,7 @@ TRANSLATIONS = {
         "local_image_rebuild_fixed": "Rebuilt and fixed",
         "local_image_rebuild_still_vulnerable": "Rebuilt, finding still present",
         "local_image_rebuild_skipped_cooldown": "Skipped (cooldown)",
+        "incomplete_scans": "Incomplete scans",
         "local_image_rebuild_build_failed": "Build failed",
         "local_image_rebuild_up_failed": "Restart failed",
         "local_image_rebuild_skipped": "Skipped",
@@ -415,6 +417,22 @@ def current_scan_json_paths(run_dir: Path, image_name_map: Dict[str, str]) -> Li
         paths.extend(sorted(run_dir.glob("image_*.json")))
 
     return paths
+
+
+def incomplete_scan_sources(run_dir: Path, expect_host: bool = False) -> List[str]:
+    def valid(path: Path) -> bool:
+        document = load_json(path)
+        return isinstance(document, dict) and "Results" in document and (
+            document["Results"] is None or isinstance(document["Results"], list)
+        )
+
+    missing = []
+    if expect_host and not any(valid(run_dir / name) for name in ("host_rootfs.json", "host_fs.json")):
+        missing.append("Host")
+    for safe_name, image in sorted(load_image_name_map(run_dir).items()):
+        if not valid(run_dir / f"image_{safe_name}.json"):
+            missing.append(image)
+    return missing
 
 
 def collect_findings(run_dir: Path) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], int]:
@@ -1113,7 +1131,7 @@ def footer_html(lang: str, script_version: str) -> str:
     )
 
 
-def build_text(findings: List[Dict[str, Any]], sources: List[Dict[str, Any]], raw_total: int, lang: str, run_dir: Path, script_version: str) -> str:
+def build_text(findings: List[Dict[str, Any]], sources: List[Dict[str, Any]], raw_total: int, lang: str, run_dir: Path, script_version: str, incomplete: Optional[List[str]] = None) -> str:
     overall_critical = sum(1 for f in findings if f["severity"] == "CRITICAL")
     overall_high = sum(1 for f in findings if f["severity"] == "HIGH")
     duplicates_removed = max(raw_total - len(findings), 0)
@@ -1132,6 +1150,10 @@ def build_text(findings: List[Dict[str, Any]], sources: List[Dict[str, Any]], ra
     lines: List[str] = []
     lines.append(tr(lang, "report_title"))
     lines.append("")
+    if incomplete:
+        lines.append(tr(lang, "incomplete_scans"))
+        lines.extend("- " + source for source in incomplete)
+        lines.append("")
     lines.append(f"{tr(lang, 'unique_total')}: {len(findings)}")
     lines.append(f"{tr(lang, 'raw_total')}: {raw_total}")
     lines.append(f"{tr(lang, 'duplicates_removed')}: {duplicates_removed}")
@@ -1338,7 +1360,7 @@ def summary_box(title: str, total: int, critical: int, high: int, lang: str) -> 
     )
 
 
-def build_html(findings: List[Dict[str, Any]], sources: List[Dict[str, Any]], raw_total: int, lang: str, run_dir: Path, script_version: str) -> str:
+def build_html(findings: List[Dict[str, Any]], sources: List[Dict[str, Any]], raw_total: int, lang: str, run_dir: Path, script_version: str, incomplete: Optional[List[str]] = None) -> str:
     overall_critical = sum(1 for f in findings if f["severity"] == "CRITICAL")
     overall_high = sum(1 for f in findings if f["severity"] == "HIGH")
     duplicates_removed = max(raw_total - len(findings), 0)
@@ -1351,6 +1373,11 @@ def build_html(findings: List[Dict[str, Any]], sources: List[Dict[str, Any]], ra
     docker_agg = aggregate_findings(findings, "docker")
     local_images = load_local_built_images(run_dir)
 
+    incomplete_html = ""
+    if incomplete:
+        items = "".join(f"<li>{html.escape(source)}</li>" for source in incomplete)
+        incomplete_html = f"<h3>{html.escape(tr(lang, 'incomplete_scans'))}</h3><ul>{items}</ul>"
+
     host_table = build_finding_rows(host_findings, lang, limit=12)
     docker_table = build_finding_rows(docker_findings, lang, limit=10)
     docker_agg_table = build_aggregate_rows(docker_agg, lang, limit=10)
@@ -1358,6 +1385,7 @@ def build_html(findings: List[Dict[str, Any]], sources: List[Dict[str, Any]], ra
     parts: List[str] = [
         "<html><body style='font-family:Segoe UI,Arial,sans-serif;font-size:14px;color:#111827;'>",
         f"<h2 style='margin-bottom:8px'>{html.escape(tr(lang, 'report_title'))}</h2>",
+        incomplete_html,
         (
             f"<p>{html.escape(tr(lang, 'unique_total'))}: <strong>{len(findings)}</strong><br>"
             f"{html.escape(tr(lang, 'raw_total'))}: <strong>{raw_total}</strong><br>"
@@ -1456,6 +1484,7 @@ def main() -> None:
     parser.add_argument("--mail-html", required=True)
     parser.add_argument("--env-file")
     parser.add_argument("--lang")
+    parser.add_argument("--expect-host-scan", action="store_true")
     parser.add_argument("--script-version", default="")
     args = parser.parse_args()
 
@@ -1466,12 +1495,14 @@ def main() -> None:
 
     run_dir = Path(args.run_dir)
     findings, sources, raw_total = collect_findings(run_dir)
+    incomplete = incomplete_scan_sources(run_dir, expect_host=args.expect_host_scan)
 
     host_summary = summarize_group(findings, "host")
     docker_summary = summarize_group(findings, "docker")
 
     summary = {
         "language": lang,
+        "incomplete_scans": incomplete,
         "total": len(findings),
         "raw_total": raw_total,
         "duplicates_removed": max(raw_total - len(findings), 0),
@@ -1493,8 +1524,8 @@ def main() -> None:
         json.dumps(summary, indent=2, ensure_ascii=False),
         encoding="utf-8",
     )
-    Path(args.mail_txt).write_text(build_text(findings, sources, raw_total, lang, run_dir, args.script_version), encoding="utf-8")
-    Path(args.mail_html).write_text(build_html(findings, sources, raw_total, lang, run_dir, args.script_version), encoding="utf-8")
+    Path(args.mail_txt).write_text(build_text(findings, sources, raw_total, lang, run_dir, args.script_version, incomplete), encoding="utf-8")
+    Path(args.mail_html).write_text(build_html(findings, sources, raw_total, lang, run_dir, args.script_version, incomplete), encoding="utf-8")
 
 
 if __name__ == "__main__":
