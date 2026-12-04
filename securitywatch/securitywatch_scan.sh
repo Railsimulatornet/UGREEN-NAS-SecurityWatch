@@ -1713,7 +1713,12 @@ if [[ "$IMAGE_UPDATE_RECREATE_PERFORMED" == "true" ]]; then
 fi
 
 say "[$(date '+%F %T')] Erzeuge Zusammenfassung" "[$(date '+%F %T')] Creating summary"
+REPORT_COVERAGE_ARGS=()
+if to_bool_enabled "$TRIVY_SCAN_FILESYSTEM"; then
+  REPORT_COVERAGE_ARGS+=(--expect-host-scan)
+fi
 python3 "${SCRIPT_DIR}/securitywatch_report.py" \
+  "${REPORT_COVERAGE_ARGS[@]}" \
   --run-dir "$RUN_DIR" \
   --summary-json "$SUMMARY_JSON" \
   --mail-txt "$MAIL_TXT" \
