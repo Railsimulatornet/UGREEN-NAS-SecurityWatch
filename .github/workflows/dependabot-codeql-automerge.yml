@@ -10,7 +10,7 @@ on:
     workflows: [CodeQL, Quality checks]
     types: [completed]
   schedule:
-    - cron: '23 */6 * * *'
+    - cron: '23 6 * * 6'
   workflow_dispatch:
     inputs:
       apply:
