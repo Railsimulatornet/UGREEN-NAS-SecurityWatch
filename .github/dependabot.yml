@@ -4,6 +4,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+      day: monday
+      time: "09:25"
+      timezone: Europe/Berlin
     open-pull-requests-limit: 5
     groups:
       codeql-patch:
